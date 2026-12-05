@@ -77,6 +77,7 @@ internal sealed class App
     private IReadOnlyList<string> _warnedKeys = Array.Empty<string>();
 
     private bool _tokenWatcherStarted;
+    private string _tokenWatcherDataDir = "";
 
     private nint _hwnd;
     private nint _hIcon;
@@ -286,20 +287,47 @@ internal sealed class App
             return;
         }
 
-        if (_uiOnly || _tokenWatcherStarted)
+        if (_uiOnly)
         {
             return;
         }
 
+        var currentDataDir = DataDir();
+        var tokenPath = Path.Combine(currentDataDir, "token");
+        try
+        {
+            if (File.Exists(tokenPath))
+            {
+                var fileToken = File.ReadAllText(tokenPath).Trim();
+                if (fileToken.Length > 0)
+                {
+                    _token = fileToken;
+                    _tokenWatcherDataDir = currentDataDir;
+                    _tokenWatcherStarted = true;
+                    return;
+                }
+            }
+        }
+        catch (IOException)
+        {
+            // fall through to watcher
+        }
+
+        if (_tokenWatcherStarted && string.Equals(_tokenWatcherDataDir, currentDataDir, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _tokenWatcherDataDir = currentDataDir;
         _tokenWatcherStarted = true;
-        _ = Task.Run(WaitForTokenFile);
+        _ = Task.Run(() => WaitForTokenFile(currentDataDir));
     }
 
-    private void WaitForTokenFile()
+    private void WaitForTokenFile(string expectedDataDir)
     {
-        while (!IsStopping)
+        while (!IsStopping && string.Equals(DataDir(), expectedDataDir, StringComparison.OrdinalIgnoreCase))
         {
-            var path = Path.Combine(DataDir(), "token");
+            var path = Path.Combine(expectedDataDir, "token");
             try
             {
                 if (File.Exists(path))

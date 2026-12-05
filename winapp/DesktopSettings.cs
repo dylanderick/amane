@@ -28,7 +28,10 @@ internal static class DesktopSettings
         "Amane"
     );
 
-    internal static string SettingsPath { get; } = Path.Combine(DefaultDataDir, FileName);
+    internal static string PortableSettingsPath { get; } = Path.Combine(AppContext.BaseDirectory, FileName);
+
+    internal static string SettingsPath =>
+        File.Exists(PortableSettingsPath) ? PortableSettingsPath : Path.Combine(DefaultDataDir, FileName);
 
     internal static string Template { get; } =
         $"""
